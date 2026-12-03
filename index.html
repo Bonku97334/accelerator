@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0A192F" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>ACCELERATOR — Personal Life Manager</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./styles.css" />
+  <!-- Lucide Icons via reliable CDN (cached by Service Worker for offline use) -->
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
+</head>
+<body>
+
+  <!-- 1. LOCK SCREEN & INITIAL CONNECTION SETUP -->
+  <div id="lock-screen" class="lock-overlay">
+    <div class="lock-card">
+      <div class="brand-badge">
+        <i data-lucide="zap"></i>
+      </div>
+      <h1>ACCELERATOR</h1>
+      <p class="subtitle" id="lock-subtitle">Enter your 4-digit security PIN</p>
+
+      <!-- First-Time Web App URL Setup (Visible if not yet configured) -->
+      <div id="setup-url-box" class="setup-box hidden">
+        <label for="apps-script-url">Google Apps Script Web App URL</label>
+        <input type="url" id="apps-script-url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" />
+        <small>Paste the /exec URL from your Google Sheet deployment.</small>
+      </div>
+
+      <!-- PIN Dots Display -->
+      <div class="pin-dots" id="pin-dots">
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <p id="pin-error" class="error-text hidden">Incorrect PIN. Try again.</p>
+
+      <!-- Touch-Friendly Keypad -->
+      <div class="keypad">
+        <button type="button" class="key-btn" data-key="1">1</button>
+        <button type="button" class="key-btn" data-key="2">2</button>
+        <button type="button" class="key-btn" data-key="3">3</button>
+        <button type="button" class="key-btn" data-key="4">4</button>
+        <button type="button" class="key-btn" data-key="5">5</button>
+        <button type="button" class="key-btn" data-key="6">6</button>
+        <button type="button" class="key-btn" data-key="7">7</button>
+        <button type="button" class="key-btn" data-key="8">8</button>
+        <button type="button" class="key-btn" data-key="9">9</button>
+        <button type="button" class="key-btn key-action" id="btn-toggle-url" title="Configure Backend URL">
+          <i data-lucide="link"></i>
+        </button>
+        <button type="button" class="key-btn" data-key="0">0</button>
+        <button type="button" class="key-btn key-action" id="btn-pin-backspace" title="Delete">
+          <i data-lucide="delete"></i>
+        </button>
+      </div>
+
+      <button type="button" class="btn-link" id="btn-pin-recovery">Forgot PIN? Safe Recovery Info</button>
+    </div>
+  </div>
+
+  <!-- 2. MAIN APPLICATION SHELL -->
+  <div id="app-shell" class="app-shell hidden">
+
+    <!-- Top App Header with Sync Status & AI Trigger -->
+    <header class="top-bar">
+      <div class="top-brand">
+        <span class="logo-dot"></span>
+        <span class="brand-title">ACCELERATOR</span>
+      </div>
+      <div class="top-actions">
+        <button type="button" id="sync-status-pill" class="sync-pill status-synced" title="Tap to Sync Now">
+          <i data-lucide="cloud-check"></i>
+          <span id="sync-status-text">SYNCED</span>
+        </button>
+        <button type="button" id="btn-open-ai" class="icon-btn ai-trigger-btn" title="AI Life Assistant">
+          <i data-lucide="sparkles"></i>
+        </button>
+        <button type="button" id="btn-lock-now" class="icon-btn" title="Lock App">
+          <i data-lucide="lock"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Conflict Alert Banner (Shown only if offline + online conflict exists) -->
+    <div id="conflict-banner" class="conflict-banner hidden">
+      <div>
+        <strong>Sync Conflict Detected</strong>
+        <span id="conflict-count-text">1 record needs your review</span>
+      </div>
+      <button type="button" class="btn-sm btn-warning" id="btn-review-conflicts">Resolve</button>
+    </div>
+
+    <!-- Scrollable Main Viewport -->
+    <main id="main-content" class="main-content">
+
+      <!-- ==================== VIEW 1: HOME DASHBOARD ==================== -->
+      <section id="view-home" class="view active">
+        <div class="hero-card">
+          <div class="hero-meta">
+            <span id="live-date">Loading date...</span>
+            <span id="live-clock" class="clock-badge">--:--</span>
+          </div>
+          <h2 id="personal-greeting">Welcome back</h2>
+          <blockquote id="daily-quote" class="quote-box">
+            "Small daily improvements over time lead to stunning results."
+          </blockquote>
+        </div>
+
+        <!-- Progress Summary Cards -->
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-header">
+              <span>Daily Habits</span>
+              <i data-lucide="repeat"></i>
+            </div>
+            <div class="metric-value" id="dash-habit-pct">0%</div>
+            <div class="progress-bar"><div class="progress-fill" id="dash-habit-bar" style="width:0%"></div></div>
+            <small id="dash-habit-sub">No habits recorded today</small>
+          </div>
+          <div class="metric-card">
+            <div class="metric-header">
+              <span>Active Goals</span>
+              <i data-lucide="target"></i>
+            </div>
+            <div class="metric-value" id="dash-goal-pct">0%</div>
+            <div class="progress-bar"><div class="progress-fill teal" id="dash-goal-bar" style="width:0%"></div></div>
+            <small id="dash-goal-sub">0 active goals</small>
+          </div>
+        </div>
+
+        <!-- Today's Important Tasks -->
+        <div class="section-card">
+          <div class="section-header">
+            <h3><i data-lucide="check-square"></i> Today's Priority Tasks</h3>
+            <button type="button" class="btn-text" data-nav="planner">View All</button>
+          </div>
+          <div id="dash-tasks-list" class="item-list empty-state-target"></div>
+        </div>
+
+        <!-- Upcoming Reminders -->
+        <div class="section-card">
+          <div class="section-header">
+            <h3><i data-lucide="bell"></i> Upcoming Reminders</h3>
+            <button type="button" class="btn-text" data-nav="reminders">Manage</button>
+          </div>
+          <div id="dash-reminders-list" class="item-list empty-state-target"></div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 2: DAILY PLANNER ==================== -->
+      <section id="view-planner" class="view hidden">
+        <div class="view-header">
+          <h2>Daily Planner</h2>
+          <input type="date" id="planner-date-picker" class="date-input" />
+        </div>
+
+        <!-- Sub-tabs for Planner -->
+        <div class="pill-tabs" id="planner-subtabs">
+          <button type="button" class="pill active" data-subtab="tasks">Tasks</button>
+          <button type="button" class="pill" data-subtab="schedule">Schedule</button>
+          <button type="button" class="pill" data-subtab="appointments">Appointments</button>
+          <button type="button" class="pill" data-subtab="pending">Pending <span id="pending-badge" class="badge hidden">0</span></button>
+          <button type="button" class="pill" data-subtab="history">History</button>
+        </div>
+
+        <!-- A. Today's Tasks (Serial 01, 02, 03 + Reorder) -->
+        <div id="planner-tab-tasks" class="subtab-panel active">
+          <div class="inline-quick-bar">
+            <input type="text" id="quick-task-input" placeholder="Quick add task for selected date..." />
+            <button type="button" id="btn-quick-add-task" class="btn-primary"><i data-lucide="plus"></i></button>
+          </div>
+          <p class="helper-hint">Use ▲ / ▼ arrows to adjust serial priority (01, 02, 03...).</p>
+          <div id="planner-tasks-list" class="item-list"></div>
+        </div>
+
+        <!-- B. Daily Schedule -->
+        <div id="planner-tab-schedule" class="subtab-panel hidden">
+          <button type="button" class="btn-primary btn-block" id="btn-add-schedule">+ Add Schedule Block</button>
+          <div id="planner-schedule-list" class="item-list"></div>
+        </div>
+
+        <!-- C. Important Appointments -->
+        <div id="planner-tab-appointments" class="subtab-panel hidden">
+          <button type="button" class="btn-primary btn-block" id="btn-add-appointment">+ Add Appointment</button>
+          <div id="planner-appointments-list" class="item-list"></div>
+        </div>
+
+        <!-- D. Pending Tasks (Auto-rolled over unfinished tasks) -->
+        <div id="planner-tab-pending" class="subtab-panel hidden">
+          <div class="info-callout">
+            Unfinished tasks from past days move here automatically and are never deleted. Reassign them to Today, Tomorrow, or any date.
+          </div>
+          <div id="planner-pending-list" class="item-list"></div>
+        </div>
+
+        <!-- E. Task History -->
+        <div id="planner-tab-history" class="subtab-panel hidden">
+          <div class="filter-row">
+            <input type="search" id="task-history-search" placeholder="Search task history..." />
+            <input type="date" id="task-history-date" />
+          </div>
+          <div id="planner-history-list" class="item-list"></div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 3: REMINDERS ==================== -->
+      <section id="view-reminders" class="view hidden">
+        <div class="view-header">
+          <h2>Central Reminders</h2>
+          <button type="button" class="btn-primary btn-sm" id="btn-add-reminder">+ New</button>
+        </div>
+
+        <div class="pill-tabs" id="reminder-subtabs">
+          <button type="button" class="pill active" data-remtab="upcoming">Upcoming</button>
+          <button type="button" class="pill" data-remtab="missed">Missed <span id="missed-rem-badge" class="badge danger hidden">0</span></button>
+          <button type="button" class="pill" data-remtab="paused">Paused</button>
+          <button type="button" class="pill" data-remtab="completed">History</button>
+        </div>
+
+        <div id="reminders-list" class="item-list"></div>
+      </section>
+
+      <!-- ==================== VIEW 4: MORE HUB ==================== -->
+      <section id="view-more" class="view hidden">
+        <div class="view-header">
+          <h2>Modules & Tools</h2>
+        </div>
+
+        <div class="more-grid">
+          <button type="button" class="more-tile" data-module="health">
+            <div class="tile-icon teal"><i data-lucide="heart-pulse"></i></div>
+            <span>Health & Fitness</span>
+          </button>
+          <button type="button" class="more-tile" data-module="finance">
+            <div class="tile-icon navy"><i data-lucide="wallet"></i></div>
+            <span>Personal Finance</span>
+          </button>
+          <button type="button" class="more-tile" data-module="goals">
+            <div class="tile-icon teal"><i data-lucide="trophy"></i></div>
+            <span>Goals & Growth</span>
+          </button>
+          <button type="button" class="more-tile" data-module="habits">
+            <div class="tile-icon navy"><i data-lucide="flame"></i></div>
+            <span>Habits & Routines</span>
+          </button>
+          <button type="button" class="more-tile" data-module="notebook">
+            <div class="tile-icon teal"><i data-lucide="book-open"></i></div>
+            <span>My Notebook</span>
+          </button>
+          <button type="button" class="more-tile" data-module="reports">
+            <div class="tile-icon navy"><i data-lucide="bar-chart-3"></i></div>
+            <span>History & Reports</span>
+          </button>
+          <button type="button" class="more-tile" data-module="ai">
+            <div class="tile-icon teal"><i data-lucide="sparkles"></i></div>
+            <span>AI Life Assistant</span>
+          </button>
+          <button type="button" class="more-tile" data-module="settings">
+            <div class="tile-icon navy"><i data-lucide="settings"></i></div>
+            <span>Settings & Backup</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ==================== SUB-MODULE A: HEALTH & FITNESS ==================== -->
+      <section id="view-health" class="view hidden">
+        <div class="subview-header">
+          <button type="button" class="btn-back" data-back="more"><i data-lucide="arrow-left"></i> Back</button>
+          <h2>Health & Fitness</h2>
+        </div>
+
+        <div class="pill-tabs" id="health-subtabs">
+          <button type="button" class="pill active" data-htab="exercise">Today's Exercise</button>
+          <button type="button" class="pill" data-htab="workout">Workout Plan</button>
+          <button type="button" class="pill" data-htab="sleep">Sleep</button>
+          <button type="button" class="pill" data-htab="family">Family Care</button>
+        </div>
+
+        <div id="health-tab-exercise" class="subtab-panel active">
+          <button type="button" class="btn-primary btn-block" id="btn-add-exercise">+ Log / Add Exercise</button>
+          <div id="health-exercise-list" class="item-list"></div>
+        </div>
+
+        <div id="health-tab-workout" class="subtab-panel hidden">
+          <button type="button" class="btn-primary btn-block" id="btn-add-workout-step">+ Add Workout Step</button>
+          <div id="health-workout-list" class="item-list"></div>
+        </div>
+
+        <div id="health-tab-sleep" class="subtab-panel hidden">
+          <div class="section-card">
+            <h3>Sleep Schedule</h3>
+            <div class="form-group">
+              <label for="sleep-bedtime">Target Sleep Time</label>
+              <input type="time" id="sleep-bedtime" />
+            </div>
+            <div class="form-group">
+              <label for="sleep-waketime">Target Wake-up Time</label>
+              <input type="time" id="sleep-waketime" />
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="sleep-reminder-toggle" />
+              <span>Enable daily sleep/wake reminder</span>
+            </label>
+            <button type="button" class="btn-primary btn-block" id="btn-save-sleep">Save Sleep Schedule</button>
+          </div>
+        </div>
+
+        <div id="health-tab-family" class="subtab-panel hidden">
+          <div class="info-callout">
+            Reminder tool only — not a medical record or diagnostic system.
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn-secondary" id="btn-add-family-member">+ Family Member</button>
+            <button type="button" class="btn-primary" id="btn-add-health-reminder">+ Medicine / BP Reminder</button>
+          </div>
+          <div id="family-profiles-bar" class="chips-bar"></div>
+          <div id="health-family-reminders-list" class="item-list"></div>
+        </div>
+      </section>
+
+      <!-- ==================== SUB-MODULE B: PERSONAL FINANCE ==================== -->
+      <section id="view-finance" class="view hidden">
+        <div class="subview-header">
+          <button type="button" class="btn-back" data-back="more"><i data-lucide="arrow-left"></i> Back</button>
+          <h2>Personal Finance</h2>
+        </div>
+
+        <div class="pill-tabs" id="finance-subtabs">
+          <button type="button" class="pill active" data-ftab="Short Buying List">Short List</button>
+          <button type="button" class="pill" data-ftab="Expensive Buying List">Expensive</button>
+          <button type="button" class="pill" data-ftab="Savings Targets">Savings</button>
+          <button type="button" class="pill" data-ftab="Home Décor Planning">Home Décor</button>
+          <button type="button" class="pill" data-ftab="Money Reminders">Reminders</button>
+        </div>
+
+        <button type="button" class="btn-primary btn-block" id="btn-add-finance-item">+ Add Planning Item</button>
+        <div id="finance-items-list" class="item-list"></div>
+      </section>
+
+      <!-- ==================== SUB-MODULE C: GOALS & DEVELOPMENT ==================== -->
+      <section id="view-goals" class="view hidden">
+        <div class="subview-header">
+          <button type="button" class="btn-back" data-back="more"><i data-lucide="arrow-left"></i> Back</button>
+          <h2>Goals & Development</h2>
+        </div>
+
+        <div class="pill-tabs" id="goals-subtabs">
+          <button type="button" class="pill active" data-gtab="Short-term">Short-term</button>
+          <button type="button" class="pill" data-gtab="Long-term">Long-term</button>
+          <button type="button" class="pill" data-gtab="Learning New Skills">Skills</button>
+          <button type="button" class="pill" data-gtab="Reports">Progress Reports</button>
+        </div>
+
+        <div id="goals-main-panel">
+          <button type="button" class="btn-primary btn-block" id="btn-add-goal">+ Create New Goal</button>
+          <div id="goals-list" class="item-list"></div>
+        </div>
+
+        <div id="goals-reports-panel" class="hidden">
+          <div class="pill-tabs" id="goal-report-period">
+            <button type="button" class="pill active" data-period="daily">Daily</button>
+            <button type="button" class="pill" data-period="weekly">Weekly</button>
+            <button type="button" class="pill" data-period="monthly">Monthly</button>
+            <button type="button" class="pill" data-period="yearly">Yearly</button>
+          </div>
+          <div id="goal-report-output" class="section-card"></div>
+        </div>
+      </section>
+
+      <!-- ==================== SUB-MODULE D: HABITS & ROUTINES ==================== -->
+      <section id="view-habits" class="view hidden">
+        <div class="subview-header">
+          <button type="button" class="btn-back" data-back="more"><i data-lucide="arrow-left"></i> Back</button>
+          <h2>Habits & Routines</h2>
+        </div>
+
+        <div class="info-callout">
+          Mark habits manually when completed. Unrecorded days are never penalized as missed.
+        </div>
+
+        <button type="button" class="btn-primary btn-block" id="btn-add-habit">+ Add Good Habit</button>
+        <div id="habits-list" class="item-list"></div>
+
+        <div class="section-card">
+          <h3>Weekly Progress Review (Last 7 Days)</h3>
+          <div id="habits-weekly-review"></div>
+        </div>
+      </section>
+
+      <!-- ==================== SUB-MODULE E: MY NOTEBOOK ==================== -->
+      <section id="view-notebook" class="view hidden">
+        <div class="subview-header">
+          <button type="button" class="btn-back" data-back="more"><i data-lucide="arrow-left"></i> Back</button>
+          <h2>My Notebook</h2>
+        </div>
+
+        <div class="filter-row">
+          <input type="search" id="notebook-search" placeholder="Search notes, ideas, links..." />
+          <select id="notebook-category-filter">
+            <option value="ALL">All Categories</option>
+            <option value="Important Notes">Important Notes</option>
+            <option value="Ideas and Thoughts">Ideas & Thoughts</option>
+            <option value="Important Information">Important Info</option>
+            <option value="Future Plans">Future Plans</option>
+            <option value="Personal Records">Personal Records (Private)</option>
+            <option value="Important URL Links">URL Links</option>
+          </select>
+        </div>
+
+        <button type="button" class="btn-primary btn-block" id="btn-add-note">+ New Notebook Entry</button>
+        <div id="notebook-list" class="item-list"></div>
+      </section>
+
+      <!-- ==================== SUB-MODULE F: AI LIFE ASSISTANT ==================== -->
+      <section id="view-ai" class="view hidden">
+        <div class="subview-header">
+          <button type="button" class="btn-back" data-back="more"><i data-lucide="arrow-left"></i> Back</button>
+          <h2>AI Life Assistant</h2>
+        </div>
+
+        <div class="info-callout">
+          <strong>Privacy Guard Active:</strong> Sensitive notebook entries and Personal Records are excluded from AI access. AI can only suggest changes — nothing is modified without your approval.
+        </div>
+
+        <div class="ai-prompts-grid">
+          <button type="button" class="chip-btn" data-aiprompt="Plan my day based on today's tasks, schedule, and appointments.">Plan Today</button>
+          <button type="button" class="chip-btn" data-aiprompt="Review my pending unfinished tasks, tomorrow's appointments, and goals, and prepare a suggested schedule for tomorrow.">Prepare Tomorrow's Plan</button>
+          <button type="button" class="chip-btn" data-aiprompt="Review my weekly progress across tasks, habits, and goals.">Weekly Review</button>
+          <button type="button" class="chip-btn" data-aiprompt="Identify neglected goals and suggest small next steps.">Neglected Goals</button>
+          <button type="button" class="chip-btn" data-aiprompt="Summarize my habit performance and suggest routine improvements.">Habit Summary</button>
+        </div>
+
+        <div class="ai-chat-box">
+          <textarea id="ai-custom-prompt" rows="2" placeholder="Ask Gemini about your tasks, schedule, goals, or habits..."></textarea>
+          <button type="button" id="btn-send-ai" class="btn-primary btn-block">Ask Gemini Assistant</button>
+        </div>
+
+        <div id="ai-response-container" class="section-card hidden">
+          <div class="section-header">
+            <h3>Gemini Suggestion</h3>
+            <button type="button" class="btn-sm btn-primary hidden" id="btn-approve-ai-plan">Approve & Add to Tomorrow</button>
+          </div>
+          <div id="ai-response-text" class="ai-output"></div>
+        </div>
+      </section>
+
+      <!-- ==================== SUB-MODULE G: COMPLETE HISTORY & REPORTS ==================== -->
+      <section id="view-reports" class="view hidden">
+        <div class="subview-header">
+          <button type="button" class="btn-back" data-back="more"><i data-lucide="arrow-left"></i> Back</button>
+          <h2>History & Reports</h2>
+        </div>
+
+        <div class="pill-tabs" id="report-range-tabs">
+          <button type="button" class="pill active" data-rrange="daily">Daily</button>
+          <button type="button" class="pill" data-rrange="weekly">Weekly</button>
+          <button type="button" class="pill" data-rrange="monthly">Monthly</button>
+          <button type="button" class="pill" data-rrange="yearly">Yearly</button>
+          <button type="button" class="pill" data-rrange="custom">Custom</button>
+        </div>
+
+        <div id="custom-report-dates" class="filter-row hidden">
+          <input type="date" id="report-start-date" />
+          <input type="date" id="report-end-date" />
+        </div>
+
+        <div class="filter-row">
+          <input type="search" id="report-search" placeholder="Filter history records..." />
+          <select id="report-module-filter">
+            <option value="ALL">All Activities</option>
+            <option value="TASKS_DONE">Completed Tasks</option>
+            <option value="TASKS_PENDING">Pending Tasks</option>
+            <option value="REMINDERS_MISSED">Missed Reminders</option>
+            <option value="HABITS">Habit Logs</option>
+            <option value="GOALS">Goal Progress</option>
+          </select>
+        </div>
+
+        <div id="reports-summary-cards" class="metrics-grid"></div>
+        <div id="reports-records-list" class="item-list"></div>
+      </section>
+
+      <!-- ==================== SUB-MODULE H: SETTINGS & BACKUP ==================== -->
+      <section id="view-settings" class="view hidden">
+        <div class="subview-header">
+          <button type="button" class="btn-back" data-back="more"><i data-lucide="arrow-left"></i> Back</button>
+          <h2>Settings</h2>
+        </div>
+
+        <!-- Account & Connection -->
+        <div class="section-card">
+          <h3>Connection & Account</h3>
+          <div class="form-group">
+            <label for="settings-display-name">Your Display Name (Greeting)</label>
+            <input type="text" id="settings-display-name" placeholder="e.g., Alex" />
+          </div>
+          <div class="form-group">
+            <label for="settings-script-url">Google Apps Script URL</label>
+            <input type="url" id="settings-script-url" placeholder="https://script.google.com/macros/s/.../exec" />
+          </div>
+          <button type="button" class="btn-primary btn-block" id="btn-save-account">Save Connection Settings</button>
+        </div>
+
+        <!-- Appearance & Notifications -->
+        <div class="section-card">
+          <h3>Appearance & Notifications</h3>
+          <div class="form-group">
+            <label for="settings-theme">Theme Mode</label>
+            <select id="settings-theme">
+              <option value="auto">Automatic (Follow Android Setting)</option>
+              <option value="light">Light Theme</option>
+              <option value="dark">Dark Theme</option>
+            </select>
+          </div>
+          <button type="button" class="btn-secondary btn-block" id="btn-request-notif">Enable Browser / Android Notifications</button>
+          <p class="helper-hint">
+            Note: Android restricts background PWA alarms during deep battery sleep (Doze mode). Use native phone alarms for critical wake-up alerts.
+          </p>
+        </div>
+
+        <!-- Security & PIN -->
+        <div class="section-card">
+          <h3>Security & PIN Lock</h3>
+          <div class="form-group">
+            <label for="settings-lock-timeout">Auto-Lock Inactivity Duration</label>
+            <select id="settings-lock-timeout">
+              <option value="1">1 Minute</option>
+              <option value="5">5 Minutes</option>
+              <option value="15">15 Minutes</option>
+              <option value="30">30 Minutes</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="settings-new-pin">Change 4-Digit PIN</label>
+            <input type="password" id="settings-new-pin" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" placeholder="Enter new 4-digit PIN" />
+          </div>
+          <button type="button" class="btn-primary btn-block" id="btn-update-security">Update Security & PIN</button>
+        </div>
+
+        <!-- Sync, Backup & Restore -->
+        <div class="section-card">
+          <h3>Sync, Backup & Data Export</h3>
+          <p class="status-line">Current Sync Status: <strong id="settings-sync-detail">SYNCED</strong></p>
+          <div class="btn-row">
+            <button type="button" class="btn-primary" id="btn-settings-sync">Sync Now</button>
+            <button type="button" class="btn-secondary" id="btn-settings-backup">Backup Now</button>
+          </div>
+          <button type="button" class="btn-secondary btn-block mt-8" id="btn-export-json">Export Local Data (JSON)</button>
+
+          <h4 class="mt-16">Backup History (Google Drive)</h4>
+          <div id="backup-history-list" class="item-list"></div>
+        </div>
+
+        <!-- AI Privacy & Sign Out -->
+        <div class="section-card">
+          <h3>AI Privacy & Session</h3>
+          <label class="checkbox-row">
+            <input type="checkbox" id="settings-ai-enabled" checked />
+            <span>Allow Gemini AI to read non-sensitive tasks, habits & goals</span>
+          </label>
+          <p class="helper-hint">Personal Records and sensitive notes are always blocked from AI.</p>
+          <button type="button" class="btn-danger btn-block mt-12" id="btn-sign-out">Lock & Sign Out</button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- UNIVERSAL QUICK ADD FLOATING ACTION BUTTON -->
+    <button type="button" id="fab-quick-add" class="fab-btn" aria-label="Universal Quick Add">
+      <i data-lucide="plus"></i>
+    </button>
+
+    <!-- 4-ITEM BOTTOM NAVIGATION BAR -->
+    <nav class="bottom-nav">
+      <button type="button" class="nav-item active" data-target="home">
+        <i data-lucide="home"></i>
+        <span>HOME</span>
+      </button>
+      <button type="button" class="nav-item" data-target="planner">
+        <i data-lucide="calendar-days"></i>
+        <span>PLANNER</span>
+      </button>
+      <button type="button" class="nav-item" data-target="reminders">
+        <i data-lucide="bell-ring"></i>
+        <span>REMINDERS</span>
+      </button>
+      <button type="button" class="nav-item" data-target="more">
+        <i data-lucide="layout-grid"></i>
+        <span>MORE</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 3. UNIVERSAL QUICK ADD MENU SHEET -->
+  <div id="quick-add-sheet" class="modal-backdrop hidden">
+    <div class="bottom-sheet">
+      <div class="sheet-header">
+        <h3>Quick Add</h3>
+        <button type="button" class="icon-btn" id="btn-close-quick-sheet"><i data-lucide="x"></i></button>
+      </div>
+      <div class="quick-grid">
+        <button type="button" class="quick-option" data-quick="task"><i data-lucide="check-circle-2"></i><span>Add Task</span></button>
+        <button type="button" class="quick-option" data-quick="schedule"><i data-lucide="clock"></i><span>Add Schedule</span></button>
+        <button type="button" class="quick-option" data-quick="appointment"><i data-lucide="calendar-check"></i><span>Add Appointment</span></button>
+        <button type="button" class="quick-option" data-quick="reminder"><i data-lucide="bell-plus"></i><span>Add Reminder</span></button>
+        <button type="button" class="quick-option" data-quick="note"><i data-lucide="file-plus"></i><span>Add Note / Idea</span></button>
+        <button type="button" class="quick-option" data-quick="goal"><i data-lucide="target"></i><span>Add Goal</span></button>
+        <button type="button" class="quick-option" data-quick="habit"><i data-lucide="flame"></i><span>Add Habit</span></button>
+        <button type="button" class="quick-option" data-quick="buying"><i data-lucide="shopping-bag"></i><span>Buying Item</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. DYNAMIC UNIVERSAL FORM MODAL (For Add/Edit across all modules) -->
+  <div id="form-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="sheet-header">
+        <h3 id="modal-title">Add Record</h3>
+        <button type="button" class="icon-btn" id="btn-close-form-modal"><i data-lucide="x"></i></button>
+      </div>
+      <form id="dynamic-form">
+        <div id="dynamic-form-fields"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="btn-cancel-form">Cancel</button>
+          <button type="submit" class="btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. CONFLICT RESOLUTION MODAL -->
+  <div id="conflict-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="sheet-header">
+        <h3>Resolve Data Conflict</h3>
+        <button type="button" class="icon-btn" id="btn-close-conflict-modal"><i data-lucide="x"></i></button>
+      </div>
+      <p class="helper-hint">This record was modified both offline and in Google Sheets. Choose which version to keep:</p>
+      <div id="conflict-comparison-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Feedback -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
