@@ -211,7 +211,6 @@ async function verifyEnteredPin() {
   const errEl = document.getElementById('pin-error');
   errEl.classList.add('hidden');
 
-  // Offline cached PIN support if already verified once on this device
   const localSavedHash = localStorage.getItem('acc_device_pin_hash');
 
   if (!navigator.onLine && localSavedHash && localSavedHash === hash) {
@@ -224,7 +223,6 @@ async function verifyEnteredPin() {
   }
 
   if (!state.config.scriptUrl) {
-    // Allow default 1234 offline demo-free local mode if URL not linked yet
     const defaultHash = await sha256('1234');
     if (hash === defaultHash || (localSavedHash && hash === localSavedHash)) {
       state.pinHash = hash;
@@ -340,7 +338,6 @@ function upsertRecord(tableName, recordObj, logSummary = '') {
 
   saveLocalDB();
 
-  // Enqueue for Google Spreadsheet sync
   state.queue.push({
     sync_id: uid('SYNC'),
     table_name: tableName,
@@ -404,7 +401,6 @@ async function syncWithServer(fullPull = false) {
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'Sync failed');
 
-      // Remove synced items
       const sentIds = new Set(batch.map(b => b.sync_id));
       state.queue = state.queue.filter(q => !sentIds.has(q.sync_id));
       if (json.data) state.db = Object.assign({}, EMPTY_DB, json.data);
@@ -462,11 +458,9 @@ function isDeleted(r) {
 function startClockAndRolloverLoop() {
   const tick = () => {
     const now = new Date();
-    const hrs = now.getHours();
-    const greet = hrs < 12 ? 'Good morning' : hrs < 18 ? 'Good afternoon' : 'Good evening';
-    document.getElementById('personal-greeting').textContent = `${greet}, ${state.config.displayName || 'Friend'}`;
+    document.getElementById('personal-greeting').textContent = `Hello, ${state.config.displayName || 'Anwar'}! 👋`;
     document.getElementById('live-date').textContent = now.toLocaleDateString('en-US', {
-      weekday: 'long', month: 'short', day: 'numeric', year: 'numeric'
+      weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'
     });
     document.getElementById('live-clock').textContent = now.toLocaleTimeString('en-US', {
       hour: '2-digit', minute: '2-digit'
@@ -497,17 +491,14 @@ function checkDueReminders(now) {
 
 /* ==================== NAVIGATION & TABS ==================== */
 function setupNavigation() {
-  // Bottom Nav
   document.querySelectorAll('.nav-item').forEach(btn => {
     btn.addEventListener('click', () => switchView(btn.dataset.target));
   });
 
-  // More Hub Tiles
   document.querySelectorAll('.more-tile').forEach(tile => {
     tile.addEventListener('click', () => switchView(tile.dataset.module));
   });
 
-  // Back buttons & quick links
   document.querySelectorAll('[data-back]').forEach(btn => {
     btn.addEventListener('click', () => switchView(btn.dataset.back));
   });
@@ -521,7 +512,6 @@ function setupNavigation() {
     syncWithServer(true);
   });
 
-  // Planner Date & Subtabs
   const datePicker = document.getElementById('planner-date-picker');
   datePicker.value = state.plannerDate;
   datePicker.addEventListener('change', e => {
@@ -540,7 +530,6 @@ function setupNavigation() {
     });
   });
 
-  // Quick Task Bar inside Planner
   document.getElementById('btn-quick-add-task').addEventListener('click', () => {
     const inp = document.getElementById('quick-task-input');
     const title = inp.value.trim();
@@ -557,7 +546,6 @@ function setupNavigation() {
     inp.value = '';
   });
 
-  // Reminder Subtabs
   document.querySelectorAll('#reminder-subtabs .pill').forEach(pill => {
     pill.addEventListener('click', () => {
       document.querySelectorAll('#reminder-subtabs .pill').forEach(p => p.classList.remove('active'));
@@ -567,7 +555,6 @@ function setupNavigation() {
     });
   });
 
-  // Health Subtabs
   document.querySelectorAll('#health-subtabs .pill').forEach(pill => {
     pill.addEventListener('click', () => {
       document.querySelectorAll('#health-subtabs .pill').forEach(p => p.classList.remove('active'));
@@ -579,7 +566,6 @@ function setupNavigation() {
     });
   });
 
-  // Finance Subtabs
   document.querySelectorAll('#finance-subtabs .pill').forEach(pill => {
     pill.addEventListener('click', () => {
       document.querySelectorAll('#finance-subtabs .pill').forEach(p => p.classList.remove('active'));
@@ -589,7 +575,6 @@ function setupNavigation() {
     });
   });
 
-  // Goals Subtabs
   document.querySelectorAll('#goals-subtabs .pill').forEach(pill => {
     pill.addEventListener('click', () => {
       document.querySelectorAll('#goals-subtabs .pill').forEach(p => p.classList.remove('active'));
@@ -611,7 +596,6 @@ function setupNavigation() {
     });
   });
 
-  // Reports Range Tabs & Filters
   document.querySelectorAll('#report-range-tabs .pill').forEach(pill => {
     pill.addEventListener('click', () => {
       document.querySelectorAll('#report-range-tabs .pill').forEach(p => p.classList.remove('active'));
@@ -634,7 +618,6 @@ function setupNavigation() {
     document.getElementById(id).addEventListener('input', renderPlannerView);
   });
 
-  // Conflict Banner
   document.getElementById('btn-review-conflicts').addEventListener('click', openConflictModal);
   document.getElementById('btn-close-conflict-modal').addEventListener('click', () => {
     document.getElementById('conflict-modal').classList.add('hidden');
@@ -686,33 +669,50 @@ function renderConflictBanner() {
 /* --- 1. HOME DASHBOARD --- */
 function renderHomeDashboard() {
   const today = todayStr();
+  const circumference = 213.6;
 
-  // Habits %
+  // Habits % & Donut Ring
   const habits = (state.db.Habits || []).filter(h => !isDeleted(h));
   const todayLogs = (state.db.Habit_History || []).filter(l => !isDeleted(l) && l.completed_date === today);
   const completedHabitIds = new Set(todayLogs.map(l => l.habit_id));
   const habitPct = habits.length ? Math.round((completedHabitIds.size / habits.length) * 100) : 0;
+
   document.getElementById('dash-habit-pct').textContent = `${habitPct}%`;
   document.getElementById('dash-habit-bar').style.width = `${habitPct}%`;
+  const habitRing = document.getElementById('dash-habit-ring');
+  if (habitRing) habitRing.style.strokeDashoffset = circumference - (habitPct / 100) * circumference;
+
   document.getElementById('dash-habit-sub').textContent = habits.length
     ? `${completedHabitIds.size} of ${habits.length} habits completed today`
-    : 'No habits added yet';
+    : 'No habits recorded today';
 
-  // Active Goals %
+  // Active Goals % & Donut Ring
   const activeGoals = (state.db.Goals || []).filter(g => !isDeleted(g) && g.status !== 'COMPLETED');
   const avgGoalPct = activeGoals.length
     ? Math.round(activeGoals.reduce((acc, g) => acc + Number(g.progress_pct || 0), 0) / activeGoals.length)
     : 0;
+
   document.getElementById('dash-goal-pct').textContent = `${avgGoalPct}%`;
   document.getElementById('dash-goal-bar').style.width = `${avgGoalPct}%`;
+  const goalRing = document.getElementById('dash-goal-ring');
+  if (goalRing) goalRing.style.strokeDashoffset = circumference - (avgGoalPct / 100) * circumference;
   document.getElementById('dash-goal-sub').textContent = `${activeGoals.length} active goal(s)`;
+
+  // 4-Card Activity Snapshot
+  const doneCount = (state.db.Tasks || []).filter(t => !isDeleted(t) && t.status === 'COMPLETED').length;
+  const pendCount = (state.db.Tasks || []).filter(t => !isDeleted(t) && t.status === 'PENDING').length;
+  const remCount = (state.db.Reminders || []).filter(r => !isDeleted(r) && r.status === 'UPCOMING').length;
+  document.getElementById('stat-tasks-done').textContent = doneCount;
+  document.getElementById('stat-tasks-pending').textContent = pendCount;
+  document.getElementById('stat-reminders-count').textContent = remCount;
+  document.getElementById('stat-habits-count').textContent = habits.length;
 
   // Today's Priority Tasks (Top 5)
   const todayTasks = getTasksForDate(today).slice(0, 5);
   const dashTasksEl = document.getElementById('dash-tasks-list');
   dashTasksEl.innerHTML = todayTasks.length
     ? todayTasks.map(t => renderTaskCardHTML(t, false)).join('')
-    : '<div class="empty-box">No tasks scheduled for today. Tap + to add one.</div>';
+    : '<div class="empty-box">No tasks scheduled for today. Tap + or Add Task above.</div>';
 
   // Upcoming Reminders (Top 4)
   const upcomingRems = (state.db.Reminders || [])
@@ -917,7 +917,6 @@ function renderRemindersView() {
   const nowIso = new Date().toISOString().slice(0, 16);
   const all = (state.db.Reminders || []).filter(r => !isDeleted(r));
 
-  // Auto-flag missed one-time reminders
   all.forEach(r => {
     if (r.status === 'UPCOMING' && r.remind_at && r.remind_at < nowIso && r.repeat_type === 'One-time') {
       r.status = 'MISSED';
@@ -959,7 +958,6 @@ window.completeReminder = function(id) {
   if (!rem) return;
 
   if (rem.repeat_type && rem.repeat_type !== 'One-time' && rem.remind_at) {
-    // Advance recurring reminder to next occurrence and log completion
     const nextDate = new Date(rem.remind_at);
     if (rem.repeat_type === 'Daily') nextDate.setDate(nextDate.getDate() + 1);
     if (rem.repeat_type === 'Weekly') nextDate.setDate(nextDate.getDate() + 7);
@@ -985,7 +983,6 @@ window.togglePauseReminder = function(id, status) {
 function renderHealthView() {
   const today = todayStr();
 
-  // Exercise logs
   const exercises = (state.db.Exercise_Plans || []).filter(e => !isDeleted(e) && e.category === 'TODAY_EXERCISE');
   document.getElementById('health-exercise-list').innerHTML = exercises.length
     ? exercises.map(e => `
@@ -1002,7 +999,6 @@ function renderHealthView() {
     `).join('')
     : '<div class="empty-box">No exercises added yet.</div>';
 
-  // Step-by-step workout plan
   const steps = (state.db.Exercise_Plans || []).filter(e => !isDeleted(e) && e.category === 'WORKOUT_PLAN');
   document.getElementById('health-workout-list').innerHTML = steps.length
     ? steps.map((s, idx) => `
@@ -1020,12 +1016,10 @@ function renderHealthView() {
     `).join('')
     : '<div class="empty-box">Build your editable step-by-step workout plan above.</div>';
 
-  // Sleep Schedule
   document.getElementById('sleep-bedtime').value = state.config.sleepBedtime || '23:00';
   document.getElementById('sleep-waketime').value = state.config.sleepWaketime || '06:00';
   document.getElementById('sleep-reminder-toggle').checked = !!state.config.sleepReminder;
 
-  // Family Profiles & Health Reminders
   const members = (state.db.Family_Profiles || []).filter(m => !isDeleted(m));
   document.getElementById('family-profiles-bar').innerHTML = members.map(m =>
     `<span class="pill active">${escapeHtml(m.member_name)} (${escapeHtml(m.relation || 'Family')})</span>`
@@ -1103,7 +1097,7 @@ function renderGoalsView() {
           <p class="record-meta">${escapeHtml(g.description || '')}</p>
           <p class="record-meta">Target: ${escapeHtml(g.target_date || 'Open')} ${g.budget ? '• Budget: ' + escapeHtml(g.budget) : ''}</p>
           <div class="progress-bar mt-8"><div class="progress-fill teal" style="width:${pct}%"></div></div>
-          <div class="section-header">
+          <div class="section-header mt-8">
             <small>Progress: <strong>${pct}%</strong> (${escapeHtml(g.progress_mode || 'Manual')})</small>
             <input type="range" min="0" max="100" value="${pct}" style="width:120px;min-height:24px"
               onchange="updateGoalManualProgress('${g.id}', this.value)" />
@@ -1192,7 +1186,6 @@ function renderHabitsView() {
     }).join('')
     : '<div class="empty-box">No habits created yet. Add a positive habit to start tracking.</div>';
 
-  // Weekly Progress Review (Last 7 days)
   const last7 = [];
   for (let i = 6; i >= 0; i--) {
     const d = new Date();
@@ -1207,7 +1200,6 @@ function renderHabitsView() {
 }
 
 function calculateRecordedStreak(sortedUniqueDates) {
-  // Counts consecutive recorded completion sessions without penalizing unrecorded days
   if (!sortedUniqueDates.length) return 0;
   return sortedUniqueDates.length;
 }
@@ -1345,7 +1337,6 @@ async function sendPromptToGemini() {
   outText.textContent = 'Thinking with Gemini...';
   approveBtn.classList.add('hidden');
 
-  // Strict Privacy Filter: EXCLUDE Personal Records & sensitive notes
   const safeContext = {
     today: todayStr(),
     tasks: (state.db.Tasks || []).filter(t => !isDeleted(t)).map(t => ({ title: t.title, date: t.assigned_date, status: t.status })),
@@ -1417,7 +1408,7 @@ window.resolveConflict = function(conflictId, choice) {
   showToast('Conflict resolved');
 };
 
-/* --- 12. UNIVERSAL QUICK ADD & DYNAMIC MODAL FORMS --- */
+/* --- 12. UNIVERSAL QUICK ADD, QUICK STRIP & DYNAMIC MODAL FORMS --- */
 function setupFormsAndModals() {
   const quickSheet = document.getElementById('quick-add-sheet');
   const formModal = document.getElementById('form-modal');
@@ -1430,6 +1421,11 @@ function setupFormsAndModals() {
       quickSheet.classList.add('hidden');
       openCreateModal(btn.dataset.quick);
     });
+  });
+
+  // 5-Tile Pastel Quick-Action Strip on Dashboard
+  document.querySelectorAll('[data-quick-trigger]').forEach(btn => {
+    btn.addEventListener('click', () => openCreateModal(btn.dataset.quickTrigger));
   });
 
   // Module Add Buttons
