@@ -10,7 +10,6 @@
   <title>ACCELERATOR — Personal Life Manager</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./styles.css" />
-  <!-- Lucide Icons via reliable CDN (cached by Service Worker for offline use) -->
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
 </head>
 <body>
@@ -24,20 +23,17 @@
       <h1>ACCELERATOR</h1>
       <p class="subtitle" id="lock-subtitle">Enter your 4-digit security PIN</p>
 
-      <!-- First-Time Web App URL Setup (Visible if not yet configured) -->
       <div id="setup-url-box" class="setup-box hidden">
         <label for="apps-script-url">Google Apps Script Web App URL</label>
         <input type="url" id="apps-script-url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" />
         <small>Paste the /exec URL from your Google Sheet deployment.</small>
       </div>
 
-      <!-- PIN Dots Display -->
       <div class="pin-dots" id="pin-dots">
         <span></span><span></span><span></span><span></span>
       </div>
       <p id="pin-error" class="error-text hidden">Incorrect PIN. Try again.</p>
 
-      <!-- Touch-Friendly Keypad -->
       <div class="keypad">
         <button type="button" class="key-btn" data-key="1">1</button>
         <button type="button" class="key-btn" data-key="2">2</button>
@@ -64,27 +60,31 @@
   <!-- 2. MAIN APPLICATION SHELL -->
   <div id="app-shell" class="app-shell hidden">
 
-    <!-- Top App Header with Sync Status & AI Trigger -->
-    <header class="top-bar">
-      <div class="top-brand">
-        <span class="logo-dot"></span>
-        <span class="brand-title">ACCELERATOR</span>
-      </div>
-      <div class="top-actions">
+    <!-- Curved Deep Navy Header -->
+    <header class="curved-header">
+      <div class="top-bar-row">
         <button type="button" id="sync-status-pill" class="sync-pill status-synced" title="Tap to Sync Now">
           <i data-lucide="cloud-check"></i>
           <span id="sync-status-text">SYNCED</span>
         </button>
-        <button type="button" id="btn-open-ai" class="icon-btn ai-trigger-btn" title="AI Life Assistant">
-          <i data-lucide="sparkles"></i>
-        </button>
-        <button type="button" id="btn-lock-now" class="icon-btn" title="Lock App">
-          <i data-lucide="lock"></i>
-        </button>
+
+        <div class="header-center-brand">
+          <span class="brand-title">ACCELERATOR</span>
+          <span class="brand-tagline">Plan • Track • Achieve</span>
+        </div>
+
+        <div class="top-actions">
+          <button type="button" id="btn-open-ai" class="header-circle-btn ai-glow" title="AI Life Assistant">
+            <i data-lucide="sparkles"></i>
+          </button>
+          <button type="button" id="btn-lock-now" class="header-circle-btn" title="Lock App">
+            <i data-lucide="lock"></i>
+          </button>
+        </div>
       </div>
     </header>
 
-    <!-- Conflict Alert Banner (Shown only if offline + online conflict exists) -->
+    <!-- Conflict Alert Banner -->
     <div id="conflict-banner" class="conflict-banner hidden">
       <div>
         <strong>Sync Conflict Detected</strong>
@@ -98,55 +98,163 @@
 
       <!-- ==================== VIEW 1: HOME DASHBOARD ==================== -->
       <section id="view-home" class="view active">
-        <div class="hero-card">
-          <div class="hero-meta">
-            <span id="live-date">Loading date...</span>
-            <span id="live-clock" class="clock-badge">--:--</span>
+
+        <!-- Scenic Hero Greeting Card -->
+        <div class="hero-banner">
+          <div class="hero-top-row">
+            <div>
+              <h2 id="personal-greeting">Hello, Anwar! 👋</h2>
+              <p class="hero-sub">Make today count • <span id="live-clock">--:--</span></p>
+            </div>
+            <div class="date-pill-badge">
+              <i data-lucide="calendar"></i>
+              <span id="live-date">Loading...</span>
+            </div>
           </div>
-          <h2 id="personal-greeting">Welcome back</h2>
-          <blockquote id="daily-quote" class="quote-box">
+          <blockquote id="daily-quote" class="hero-quote">
             "Small daily improvements over time lead to stunning results."
           </blockquote>
         </div>
 
-        <!-- Progress Summary Cards -->
-        <div class="metrics-grid">
-          <div class="metric-card">
-            <div class="metric-header">
-              <span>Daily Habits</span>
-              <i data-lucide="repeat"></i>
-            </div>
-            <div class="metric-value" id="dash-habit-pct">0%</div>
-            <div class="progress-bar"><div class="progress-fill" id="dash-habit-bar" style="width:0%"></div></div>
-            <small id="dash-habit-sub">No habits recorded today</small>
+        <!-- 5-Tile Pastel Quick Action Strip -->
+        <div class="action-strip-card">
+          <button type="button" class="strip-item" data-quick-trigger="task">
+            <div class="strip-icon blue"><i data-lucide="check"></i></div>
+            <span>Add Task</span>
+          </button>
+          <button type="button" class="strip-item" data-quick-trigger="schedule">
+            <div class="strip-icon purple"><i data-lucide="calendar-plus"></i></div>
+            <span>Schedule</span>
+          </button>
+          <button type="button" class="strip-item" data-quick-trigger="reminder">
+            <div class="strip-icon amber"><i data-lucide="bell-plus"></i></div>
+            <span>Reminder</span>
+          </button>
+          <button type="button" class="strip-item" data-quick-trigger="note">
+            <div class="strip-icon teal"><i data-lucide="file-text"></i></div>
+            <span>Add Note</span>
+          </button>
+          <button type="button" class="strip-item" data-nav="settings">
+            <div class="strip-icon slate"><i data-lucide="settings"></i></div>
+            <span>Settings</span>
+          </button>
+        </div>
+
+        <!-- Today's Overview with Donut Ring -->
+        <div class="section-card">
+          <div class="section-header">
+            <h3><span class="status-dot green"></span> Today's Overview</h3>
+            <button type="button" class="btn-text" data-nav="habits">Habits →</button>
           </div>
-          <div class="metric-card">
-            <div class="metric-header">
-              <span>Active Goals</span>
-              <i data-lucide="target"></i>
+          <div class="donut-row">
+            <div class="donut-wrap">
+              <svg class="donut-svg" viewBox="0 0 84 84">
+                <circle class="donut-track" cx="42" cy="42" r="34"></circle>
+                <circle class="donut-fill green" id="dash-habit-ring" cx="42" cy="42" r="34" stroke-dasharray="213.6" stroke-dashoffset="213.6"></circle>
+              </svg>
+              <span class="donut-label" id="dash-habit-pct">0%</span>
             </div>
-            <div class="metric-value" id="dash-goal-pct">0%</div>
-            <div class="progress-bar"><div class="progress-fill teal" id="dash-goal-bar" style="width:0%"></div></div>
-            <small id="dash-goal-sub">0 active goals</small>
+            <div class="donut-details">
+              <h4 id="dash-overview-title">Daily Habit Progress</h4>
+              <p id="dash-habit-sub">No habits recorded today</p>
+              <div class="progress-bar mt-8"><div class="progress-fill green" id="dash-habit-bar" style="width:0%"></div></div>
+            </div>
           </div>
         </div>
 
-        <!-- Today's Important Tasks -->
+        <!-- Today's Priority Tasks Card -->
         <div class="section-card">
           <div class="section-header">
-            <h3><i data-lucide="check-square"></i> Today's Priority Tasks</h3>
-            <button type="button" class="btn-text" data-nav="planner">View All</button>
+            <h3><i data-lucide="check-square" class="icon-blue"></i> Today's Priority Tasks</h3>
+            <button type="button" class="btn-text" data-nav="planner">View All →</button>
           </div>
-          <div id="dash-tasks-list" class="item-list empty-state-target"></div>
+          <div id="dash-tasks-list" class="item-list"></div>
         </div>
 
-        <!-- Upcoming Reminders -->
+        <!-- Upcoming Reminders & Appointments Card -->
         <div class="section-card">
           <div class="section-header">
-            <h3><i data-lucide="bell"></i> Upcoming Reminders</h3>
-            <button type="button" class="btn-text" data-nav="reminders">Manage</button>
+            <h3><i data-lucide="bell" class="icon-purple"></i> Upcoming Reminders</h3>
+            <button type="button" class="btn-text" data-nav="reminders">View All →</button>
           </div>
-          <div id="dash-reminders-list" class="item-list empty-state-target"></div>
+          <div id="dash-reminders-list" class="item-list"></div>
+        </div>
+
+        <!-- 4-Card Activity Stats Grid -->
+        <div class="section-card">
+          <div class="section-header">
+            <h3><i data-lucide="bar-chart-2" class="icon-navy"></i> Activity Snapshot</h3>
+            <button type="button" class="btn-text" data-nav="reports">Reports →</button>
+          </div>
+          <div class="four-stats-grid">
+            <div class="mini-stat-box cyan">
+              <div class="mini-stat-icon"><i data-lucide="check-circle-2"></i></div>
+              <div class="mini-stat-num" id="stat-tasks-done">0</div>
+              <div class="mini-stat-lbl">Tasks Done</div>
+            </div>
+            <div class="mini-stat-box purple">
+              <div class="mini-stat-icon"><i data-lucide="clock"></i></div>
+              <div class="mini-stat-num" id="stat-tasks-pending">0</div>
+              <div class="mini-stat-lbl">Pending</div>
+            </div>
+            <div class="mini-stat-box green">
+              <div class="mini-stat-icon"><i data-lucide="bell"></i></div>
+              <div class="mini-stat-num" id="stat-reminders-count">0</div>
+              <div class="mini-stat-lbl">Reminders</div>
+            </div>
+            <div class="mini-stat-box orange">
+              <div class="mini-stat-icon"><i data-lucide="flame"></i></div>
+              <div class="mini-stat-num" id="stat-habits-count">0</div>
+              <div class="mini-stat-lbl">Habits</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Goals Progress Card with Purple Donut Ring -->
+        <div class="section-card">
+          <div class="section-header">
+            <h3><i data-lucide="trophy" class="icon-amber"></i> Goals Progress</h3>
+            <button type="button" class="btn-text" data-nav="goals">View All →</button>
+          </div>
+          <div class="donut-row">
+            <div class="donut-wrap">
+              <svg class="donut-svg" viewBox="0 0 84 84">
+                <circle class="donut-track" cx="42" cy="42" r="34"></circle>
+                <circle class="donut-fill purple" id="dash-goal-ring" cx="42" cy="42" r="34" stroke-dasharray="213.6" stroke-dashoffset="213.6"></circle>
+              </svg>
+              <span class="donut-label" id="dash-goal-pct">0%</span>
+            </div>
+            <div class="donut-details">
+              <h4 id="dash-goal-title">Active Goals</h4>
+              <p id="dash-goal-sub">0 active goals</p>
+              <div class="progress-bar mt-8"><div class="progress-fill purple" id="dash-goal-bar" style="width:0%"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Links Bar -->
+        <div class="section-card">
+          <div class="section-header">
+            <h3><i data-lucide="link" class="icon-teal"></i> Quick Access</h3>
+          </div>
+          <div class="quick-links-grid">
+            <button type="button" class="qlink-tile" data-nav="notebook">
+              <div class="qlink-badge teal"><i data-lucide="book-open"></i></div>
+              <span>Notebook</span>
+            </button>
+            <button type="button" class="qlink-tile" data-nav="finance">
+              <div class="qlink-badge green"><i data-lucide="wallet"></i></div>
+              <span>Finance</span>
+            </button>
+            <button type="button" class="qlink-tile" data-nav="health">
+              <div class="qlink-badge blue"><i data-lucide="heart-pulse"></i></div>
+              <span>Health</span>
+            </button>
+            <button type="button" class="qlink-tile" data-nav="more">
+              <div class="qlink-badge slate"><i data-lucide="more-horizontal"></i></div>
+              <span>More</span>
+            </button>
+          </div>
         </div>
       </section>
 
@@ -157,7 +265,6 @@
           <input type="date" id="planner-date-picker" class="date-input" />
         </div>
 
-        <!-- Sub-tabs for Planner -->
         <div class="pill-tabs" id="planner-subtabs">
           <button type="button" class="pill active" data-subtab="tasks">Tasks</button>
           <button type="button" class="pill" data-subtab="schedule">Schedule</button>
@@ -166,7 +273,6 @@
           <button type="button" class="pill" data-subtab="history">History</button>
         </div>
 
-        <!-- A. Today's Tasks (Serial 01, 02, 03 + Reorder) -->
         <div id="planner-tab-tasks" class="subtab-panel active">
           <div class="inline-quick-bar">
             <input type="text" id="quick-task-input" placeholder="Quick add task for selected date..." />
@@ -176,19 +282,16 @@
           <div id="planner-tasks-list" class="item-list"></div>
         </div>
 
-        <!-- B. Daily Schedule -->
         <div id="planner-tab-schedule" class="subtab-panel hidden">
           <button type="button" class="btn-primary btn-block" id="btn-add-schedule">+ Add Schedule Block</button>
           <div id="planner-schedule-list" class="item-list"></div>
         </div>
 
-        <!-- C. Important Appointments -->
         <div id="planner-tab-appointments" class="subtab-panel hidden">
           <button type="button" class="btn-primary btn-block" id="btn-add-appointment">+ Add Appointment</button>
           <div id="planner-appointments-list" class="item-list"></div>
         </div>
 
-        <!-- D. Pending Tasks (Auto-rolled over unfinished tasks) -->
         <div id="planner-tab-pending" class="subtab-panel hidden">
           <div class="info-callout">
             Unfinished tasks from past days move here automatically and are never deleted. Reassign them to Today, Tomorrow, or any date.
@@ -196,7 +299,6 @@
           <div id="planner-pending-list" class="item-list"></div>
         </div>
 
-        <!-- E. Task History -->
         <div id="planner-tab-history" class="subtab-panel hidden">
           <div class="filter-row">
             <input type="search" id="task-history-search" placeholder="Search task history..." />
@@ -240,7 +342,7 @@
           </button>
           <button type="button" class="more-tile" data-module="goals">
             <div class="tile-icon teal"><i data-lucide="trophy"></i></div>
-            <span>Goals & Growth</span>
+            <span>Goals & Development</span>
           </button>
           <button type="button" class="more-tile" data-module="habits">
             <div class="tile-icon navy"><i data-lucide="flame"></i></div>
@@ -260,7 +362,7 @@
           </button>
           <button type="button" class="more-tile" data-module="settings">
             <div class="tile-icon navy"><i data-lucide="settings"></i></div>
-            <span>Settings & Backup</span>
+            <span>Settings</span>
           </button>
         </div>
       </section>
@@ -435,7 +537,7 @@
 
         <div class="ai-chat-box">
           <textarea id="ai-custom-prompt" rows="2" placeholder="Ask Gemini about your tasks, schedule, goals, or habits..."></textarea>
-          <button type="button" id="btn-send-ai" class="btn-primary btn-block">Ask Gemini Assistant</button>
+          <button type="button" id="btn-send-ai" class="btn-primary btn-block mt-8">Ask Gemini Assistant</button>
         </div>
 
         <div id="ai-response-container" class="section-card hidden">
@@ -490,12 +592,11 @@
           <h2>Settings</h2>
         </div>
 
-        <!-- Account & Connection -->
         <div class="section-card">
           <h3>Connection & Account</h3>
           <div class="form-group">
             <label for="settings-display-name">Your Display Name (Greeting)</label>
-            <input type="text" id="settings-display-name" placeholder="e.g., Alex" />
+            <input type="text" id="settings-display-name" placeholder="Anwar" />
           </div>
           <div class="form-group">
             <label for="settings-script-url">Google Apps Script URL</label>
@@ -504,7 +605,6 @@
           <button type="button" class="btn-primary btn-block" id="btn-save-account">Save Connection Settings</button>
         </div>
 
-        <!-- Appearance & Notifications -->
         <div class="section-card">
           <h3>Appearance & Notifications</h3>
           <div class="form-group">
@@ -516,12 +616,11 @@
             </select>
           </div>
           <button type="button" class="btn-secondary btn-block" id="btn-request-notif">Enable Browser / Android Notifications</button>
-          <p class="helper-hint">
+          <p class="helper-hint mt-8">
             Note: Android restricts background PWA alarms during deep battery sleep (Doze mode). Use native phone alarms for critical wake-up alerts.
           </p>
         </div>
 
-        <!-- Security & PIN -->
         <div class="section-card">
           <h3>Security & PIN Lock</h3>
           <div class="form-group">
@@ -540,21 +639,19 @@
           <button type="button" class="btn-primary btn-block" id="btn-update-security">Update Security & PIN</button>
         </div>
 
-        <!-- Sync, Backup & Restore -->
         <div class="section-card">
           <h3>Sync, Backup & Data Export</h3>
           <p class="status-line">Current Sync Status: <strong id="settings-sync-detail">SYNCED</strong></p>
-          <div class="btn-row">
+          <div class="btn-row mt-8">
             <button type="button" class="btn-primary" id="btn-settings-sync">Sync Now</button>
             <button type="button" class="btn-secondary" id="btn-settings-backup">Backup Now</button>
           </div>
           <button type="button" class="btn-secondary btn-block mt-8" id="btn-export-json">Export Local Data (JSON)</button>
 
           <h4 class="mt-16">Backup History (Google Drive)</h4>
-          <div id="backup-history-list" class="item-list"></div>
+          <div id="backup-history-list" class="item-list mt-8"></div>
         </div>
 
-        <!-- AI Privacy & Sign Out -->
         <div class="section-card">
           <h3>AI Privacy & Session</h3>
           <label class="checkbox-row">
@@ -598,7 +695,7 @@
   <div id="quick-add-sheet" class="modal-backdrop hidden">
     <div class="bottom-sheet">
       <div class="sheet-header">
-        <h3>Quick Add</h3>
+        <h3>Universal Quick Add</h3>
         <button type="button" class="icon-btn" id="btn-close-quick-sheet"><i data-lucide="x"></i></button>
       </div>
       <div class="quick-grid">
@@ -609,12 +706,12 @@
         <button type="button" class="quick-option" data-quick="note"><i data-lucide="file-plus"></i><span>Add Note / Idea</span></button>
         <button type="button" class="quick-option" data-quick="goal"><i data-lucide="target"></i><span>Add Goal</span></button>
         <button type="button" class="quick-option" data-quick="habit"><i data-lucide="flame"></i><span>Add Habit</span></button>
-        <button type="button" class="quick-option" data-quick="buying"><i data-lucide="shopping-bag"></i><span>Buying Item</span></button>
+        <button type="button" class="quick-option" data-quick="buying"><i data-lucide="shopping-bag"></i><span>Buying List Item</span></button>
       </div>
     </div>
   </div>
 
-  <!-- 4. DYNAMIC UNIVERSAL FORM MODAL (For Add/Edit across all modules) -->
+  <!-- 4. DYNAMIC UNIVERSAL FORM MODAL -->
   <div id="form-modal" class="modal-backdrop hidden">
     <div class="modal-card">
       <div class="sheet-header">
